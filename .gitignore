@@ -1,0 +1,18 @@
+.claude/
+dashboard_plan.rmd
+2026PDDS-Dashboard-Workshop/
+Task12.1_Jasmine.py
+.gitignore
+
+# Python cache and run logs
+__pycache__/
+*.pyc
+*.log
+
+# Older dashboard versions kept locally only (not published)
+dashboard_v2/
+dashboard_v3/
+dashboard_v4/
+
+# Group chart-split materials kept locally only
+group-chart-split/
