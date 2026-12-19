@@ -173,8 +173,85 @@ def fig_reviews(counts, n_trusted):
 
 # --- CHART 2: engaged but few players ---------------------------------------
 def fig_engagement(scatter, n_candidates):
-    # TODO(team): Evidence tab - Chart 2 - Player base vs. time spent. Owner: __________
-    return _placeholder('Step 2 - Player base vs. time spent in game')
+    fig = go.Figure()
+    others = scatter[~scatter["candidate"]]
+    cands = scatter[scatter["candidate"] & ~scatter["featured"]]
+    top = scatter[scatter["featured"]]
+    # Counts shown in the legend so the chart says HOW MANY, not just which.
+    # All candidates (blue + the orange picks) are the games that meet the
+    # "engaged, few players" criteria and sit in the feature zone.
+    n_other, n_cand, n_top = len(others), len(cands), len(top)
+    n_meet = n_cand + n_top
+
+    # Shade the "feature" corner (top-left) so the eye goes there first.
+    fig.add_shape(type="rect", x0=-3, x1=50, y0=50, y1=108,
+                  line=dict(color=ORANGE, width=1, dash="dot"),
+                  fillcolor="rgba(232,131,58,0.10)", layer="below")
+
+    # Contrasting palette: grey field, teal candidates, ORANGE for the 10 picks
+    # — three clearly different hues so the picks read at a glance.
+    fig.add_scatter(x=others["players_pct"], y=others["hours_pct"], mode="markers",
+                    name=f"Other games ({n_other})", marker=dict(color=GREY, size=6),
+                    hovertext=others["game_name"], hoverinfo="text")
+    fig.add_scatter(x=cands["players_pct"], y=cands["hours_pct"], mode="markers",
+                    name=f"Good candidates ({n_cand})", marker=dict(color=BLUE, size=10,
+                                line=dict(color="white", width=1)),
+                    hovertext=cands["game_name"], hoverinfo="text")
+    # The picks: orange + white ring so they pop against the blue candidates.
+    fig.add_scatter(x=top["players_pct"], y=top["hours_pct"], mode="markers",
+                    name=f"The {n_top} we recommend",
+                    marker=dict(color=ORANGE, size=16, symbol="circle",
+                                line=dict(color="white", width=2)),
+                    hovertext=top["game_name"], hoverinfo="text")
+
+    # Legend swatch for the shaded corner, with the count that meets the criteria.
+    fig.add_scatter(x=[None], y=[None], mode="markers",
+                    name=f"Feature zone — {n_meet} meet the criteria",
+                    marker=dict(size=13, symbol="square", color="rgba(232,131,58,0.18)",
+                                line=dict(color=ORANGE, width=1)))
+
+    fig.add_hline(y=50, line_dash="dash", line_color=GREY)
+    fig.add_vline(x=50, line_dash="dash", line_color=GREY)
+
+    # Game count per quadrant (split at the median lines), so every corner says
+    # how many games fall there, not just what the corner means. The top-left
+    # (feature zone) uses the criteria count — the paid candidates — to stay in
+    # step with the KPI and legend; the other three are plain quadrant counts.
+    px, hy = scatter["players_pct"], scatter["hours_pct"]
+    n_tr = int(((px >= 50) & (hy >= 50)).sum())   # popular & engaged
+    n_bl = int(((px < 50) & (hy < 50)).sum())     # low priority
+    n_br = int(((px >= 50) & (hy < 50)).sum())    # many players, low engagement
+
+    # (x, y, x-anchor, y-anchor, label, count-line, colour) for each corner.
+    quad = [(3, 104, "left", "top", "Engaged, few players → feature",
+             f"{n_meet} meet the criteria", ORANGE_DK),
+            (97, 104, "right", "top", "Popular and engaged",
+             f"{n_tr} games", SUB),
+            (3, 3, "left", "bottom", "Low priority",
+             f"{n_bl} games", SUB),
+            (97, 3, "right", "bottom", "Many players, low engagement",
+             f"{n_br} games", SUB)]
+    for x, y, xa, ya, label, count, col in quad:
+        fig.add_annotation(x=x, y=y, xanchor=xa, yanchor=ya, align=xa,
+                           text=f"{label}<br><b>{count}</b>", showarrow=False,
+                           font=dict(size=11, color=col),
+                           bgcolor="rgba(255,255,255,0.88)")
+
+    fig = _layout(fig, "Step 2 · Player base vs. time spent in game",
+                  "Engaged but under-played — orange = the picks.",
+                  height=430, legend=True)
+    fig.update_xaxes(title=dict(text="Fewer players ←            → More players",
+                                font=dict(size=AXIS_TITLE_SIZE, color=SUB)),
+                     range=[-3, 103], showticklabels=False, zeroline=False,
+                     automargin=True)
+    fig.update_yaxes(title=dict(text="Less time played ←      → More time played",
+                                font=dict(size=AXIS_TITLE_SIZE, color=SUB)),
+                     range=[-3, 112], showticklabels=False, zeroline=False,
+                     automargin=True)
+    fig.update_layout(margin=dict(l=28, r=20, t=80, b=96),
+                      legend=dict(orientation="h", y=-0.24, x=0.5, xanchor="center",
+                                  yanchor="top", font=dict(size=11)))
+    return fig
 
 
 # --- CHART 3: fastest growing -----------------------------------------------
