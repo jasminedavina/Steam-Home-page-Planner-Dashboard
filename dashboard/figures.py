@@ -528,4 +528,60 @@ def fig_scorecard(sc):
 
 def fig_game_trend(series, name=""):
     # TODO(team): The Pick tab - Per-game player-growth vs demand-growth trend. Owner: __________
-    return _placeholder('Player growth vs. demand growth')
+  """One featured game's player growth vs. demand growth, month over month.
+
+    Two lines on one % axis so the gap is readable: when demand (wishlist adds)
+    climbs while players stay flat, there is a pool of interested buyers a
+    home-page boost could convert — the reason to feature it."""
+    fig = go.Figure()
+    if series is None or series.empty:
+        return _layout(fig, "Player growth vs. demand growth",
+                       "Tick one game in the list above to see its player growth "
+                       "and demand growth over time.", height=380)
+    g = series.sort_values("month")
+    # "2024-01" -> "2024-01-01" so the x-axis is a real date axis; that powers
+    # the range buttons (6m/1y/2y/All) and the draggable range slider below.
+    x = g["month"].astype(str) + "-01"
+    specs = [
+        ("players_growth_pct", "Player growth", LINE_COLORS[0],
+         "new_players", "%{customdata:+,.0f} players"),
+        ("wishlist_growth_pct", "Demand growth (wishlist adds)", LINE_COLORS[3],
+         "new_wishlists", "%{customdata:+,.0f} wishlists"),
+    ]
+    for col, label, color, raw, tmpl in specs:
+        hov = (f"<b>{label}</b><br>%{{x}}<br>%{{y:+.1f}}%  ·  {tmpl}<extra></extra>")
+        fig.add_scatter(x=x, y=g[col], mode="lines+markers", name=label,
+                        line=dict(color=color, width=2.6),
+                        marker=dict(size=5, color=color),
+                        customdata=g[raw], connectgaps=False, hovertemplate=hov)
+    ttl = ("Player growth vs. demand growth — " + _short(name, 40)) if name \
+        else "Player growth vs. demand growth"
+    fig = _layout(fig, ttl,
+                  "Month-over-month %. When demand climbs but players stay flat, "
+                  "a home-page boost can convert those wishlisters into buyers.",
+                  height=400, legend=True)
+    # Legend sits inside the plot (top-left) so the bottom is free for the range
+    # slider; the range buttons sit top-right. Both get a faint backing so they
+    # stay readable over the lines.
+    fig.update_layout(
+        height=460,
+        legend=dict(orientation="h", x=0.0, y=0.99, xanchor="left", yanchor="top",
+                    bgcolor="rgba(255,255,255,0.75)", bordercolor=GRID, borderwidth=1,
+                    font=dict(size=11)),
+        margin=dict(l=10, r=20, t=64, b=24))
+    fig.update_xaxes(
+        title="", type="date", tickformat="%b %Y", hoverformat="%b %Y",
+        tickangle=-30,
+        rangeselector=dict(
+            buttons=[dict(count=6, label="6m", step="month", stepmode="backward"),
+                     dict(count=12, label="1y", step="month", stepmode="backward"),
+                     dict(count=24, label="2y", step="month", stepmode="backward"),
+                     dict(step="all", label="All")],
+            x=1, xanchor="right", y=0.99, yanchor="top",
+            bgcolor="rgba(255,255,255,0.75)", activecolor=LINE_COLORS[0],
+            bordercolor=GRID, borderwidth=1, font=dict(size=10)),
+        rangeslider=dict(visible=True, thickness=0.10,
+                         bgcolor="rgba(0,0,0,0.02)", bordercolor=GRID, borderwidth=1))
+    fig.update_yaxes(title="Growth vs. last month", ticksuffix="%", fixedrange=True)
+    fig.add_hline(y=0, line_color=SUB, line_width=1)
+    return fig
