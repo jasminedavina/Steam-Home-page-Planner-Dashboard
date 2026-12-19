@@ -527,8 +527,8 @@ def fig_scorecard(sc):
 
 
 def fig_game_trend(series, name=""):
-    # TODO(team): The Pick tab - Per-game player-growth vs demand-growth trend. Owner: __________
-  """One featured game's player growth vs. demand growth, month over month.
+    # TODO(team): The Pick tab - Per-game player-growth vs demand-growth trend. Owner: Heidi
+    """One featured game's player growth vs. demand growth, month over month.
 
     Two lines on one % axis so the gap is readable: when demand (wishlist adds)
     climbs while players stay flat, there is a pool of interested buyers a
