@@ -167,7 +167,48 @@ def _hover(r):
 
 # --- CHART 1: review quality -------------------------------------------------
 def fig_reviews(counts, n_trusted):
-    # TODO(team): Evidence tab - Chart 1 - Review score & number of reviews. Owner: __________
+    """Stacked bars: dark blue = passes BOTH trust rules (80%+ and 1,000+
+    reviews); grey = fails one of them. The dark-blue total is n_trusted."""
+    # Games that are well-rated (80%+) but fall short on review count.
+    well_rated = counts["label"].isin(("Overwhelmingly Positive", "Very Positive"))
+    few_but_rated = int(counts.loc[well_rated, "few"].sum())
+
+    # Per-band positive-review range, so each column's hover shows the real
+    # criteria for THAT label (e.g. Overwhelmingly Positive = 95–100%), instead
+    # of "80%+" for every band.
+    _ranges = {
+        "Overwhelmingly Positive": "95–100% positive",
+        "Very Positive": "80–94% positive",
+        "Mostly Positive": "70–79% positive",
+        "Mixed": "40–69% positive",
+        "Negative": "under 40% positive",
+    }
+    cdata = [_ranges.get(l, "") for l in counts["label"]]
+
+    fig = go.Figure()
+    fig.add_bar(x=counts["label"], y=counts["trusted"], name="Ready to feature",
+                marker_color=BLUE, customdata=cdata,
+                text=[v if v else "" for v in counts["trusted"]],
+                textposition="outside",
+                hovertemplate="%{x} (%{customdata})<br>"
+                              "%{y} games — ready to feature (also 1,000+ reviews)<extra></extra>")
+    fig.add_bar(x=counts["label"], y=counts["few"], name="Not enough score or reviews",
+                marker_color=GREY, customdata=cdata,
+                hovertemplate="%{x} (%{customdata})<br>"
+                              "%{y} games — not ready to feature yet<extra></extra>")
+
+    take = (f"{n_trusted} pass both rules; {few_but_rated} more are "
+            f"well-rated but short on reviews.")
+    fig = _layout(fig, "Step 1 · Review score and number of reviews",
+                  f"{n_trusted} has positive reviews and enough reviews to be trusted. ",
+                  height=430, legend=True)
+    fig.update_layout(barmode="stack",
+                      legend=dict(orientation="h", y=-0.32, x=0.5, xanchor="center",
+                                  yanchor="top", font=dict(size=10)))
+    fig.update_xaxes(title="", tickangle=-20)
+    totals = counts["trusted"] + counts["few"]
+    ymax = max(totals) if len(totals) else 1
+    fig.update_yaxes(title="Number of games", range=[0, ymax * 1.18])   
     return _placeholder('Step 1 - Review score and number of reviews')
 
 
