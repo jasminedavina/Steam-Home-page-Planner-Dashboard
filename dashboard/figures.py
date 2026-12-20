@@ -208,9 +208,8 @@ def fig_reviews(counts, n_trusted):
     fig.update_xaxes(title="", tickangle=-20)
     totals = counts["trusted"] + counts["few"]
     ymax = max(totals) if len(totals) else 1
-    fig.update_yaxes(title="Number of games", range=[0, ymax * 1.18])   
-    return _placeholder('Step 1 - Review score and number of reviews')
-
+    fig.update_yaxes(title="Number of games", range=[0, ymax * 1.18])
+    return fig
 
 # --- CHART 2: engaged but few players ---------------------------------------
 def fig_engagement(scatter, n_candidates):
