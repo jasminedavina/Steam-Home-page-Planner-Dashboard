@@ -110,15 +110,6 @@ def _layout(fig, metric, question, height=340, legend=False):
     fig.update_traces(marker_cornerradius=5, selector=dict(type="bar"))
     return fig
 
-
-def _placeholder(title):
-    """Stub chart shown until a team member implements the real one, so the
-    app still runs and the slot clearly shows which chart is still to build."""
-    return _layout(go.Figure(), title,
-                   "TODO: this chart is not implemented yet.", height=400)
-
-
-# --- ANSWER: feature these 10 games -----------------------------------------
 def fig_answer(top, note=""):
     """Horizontal stacked bars: growth part + demand part, highest at top."""
     fig = go.Figure()
@@ -164,8 +155,6 @@ def _hover(r):
     return (f"<b>{r.game_name}</b><br>{r.genre}<br>"
             f"${r.price_usd:.2f}{disc}<br>{r.review_score_pct:.0f}% positive")
 
-
-# --- CHART 1: review quality -------------------------------------------------
 def fig_reviews(counts, n_trusted):
     """Stacked bars: dark blue = passes BOTH trust rules (80%+ and 1,000+
     reviews); grey = fails one of them. The dark-blue total is n_trusted."""
@@ -556,7 +545,7 @@ def fig_scorecard(sc):
         text=text, texttemplate="%{text}",
         textfont=dict(size=12, color=INK),
         hovertemplate="%{y}<br>%{x}: %{text}<extra></extra>"))
-    fig = _layout(fig, "Scorecard: banner order",
+    fig = _layout(fig, "Step 3 · Scorecard: banner order",
                   "Player growth, buyer demand, and the Overall score that ranks "
                   "them | top = first banner slot, darker = stronger.",
                   height=max(320, 96 + 32 * len(names)))
@@ -566,13 +555,16 @@ def fig_scorecard(sc):
     return fig
 
 
-def fig_game_trend(series, name=""):
-    # TODO(team): The Pick tab - Per-game player-growth vs demand-growth trend. Owner: Heidi
+def fig_game_trend(series, name="", x_range=None):
     """One featured game's player growth vs. demand growth, month over month.
 
     Two lines on one % axis so the gap is readable: when demand (wishlist adds)
     climbs while players stay flat, there is a pool of interested buyers a
-    home-page boost could convert — the reason to feature it."""
+    home-page boost could convert — the reason to feature it.
+
+    x_range: optional (from_month, to_month) as "YYYY-MM" strings — the window
+    the From/To month pickers in the app select. When None, the full history is
+    shown."""
     fig = go.Figure()
     if series is None or series.empty:
         return _layout(fig, "Player growth vs. demand growth",
@@ -600,28 +592,24 @@ def fig_game_trend(series, name=""):
                   "Month-over-month %. When demand climbs but players stay flat, "
                   "a home-page boost can convert those wishlisters into buyers.",
                   height=400, legend=True)
-    # Legend sits inside the plot (top-left) so the bottom is free for the range
-    # slider; the range buttons sit top-right. Both get a faint backing so they
-    # stay readable over the lines.
+    # Legend sits BELOW the chart, centered, with its colour swatches — a
+    # conventional key the eye finds last, clear of the data lines. The time
+    # window is set by the From/To month pickers in the app (see x_range), so
+    # the chart carries no draggable slider or preset buttons of its own.
     fig.update_layout(
-        height=460,
-        legend=dict(orientation="h", x=0.0, y=0.99, xanchor="left", yanchor="top",
-                    bgcolor="rgba(255,255,255,0.75)", bordercolor=GRID, borderwidth=1,
-                    font=dict(size=11)),
-        margin=dict(l=10, r=20, t=64, b=24))
+        height=430,
+        legend=dict(orientation="h", x=0.5, y=-0.28, xanchor="center", yanchor="top",
+                    bgcolor="rgba(0,0,0,0)", font=dict(size=12)),
+        margin=dict(l=10, r=20, t=72, b=72))
     fig.update_xaxes(
         title="", type="date", tickformat="%b %Y", hoverformat="%b %Y",
-        tickangle=-30,
-        rangeselector=dict(
-            buttons=[dict(count=6, label="6m", step="month", stepmode="backward"),
-                     dict(count=12, label="1y", step="month", stepmode="backward"),
-                     dict(count=24, label="2y", step="month", stepmode="backward"),
-                     dict(step="all", label="All")],
-            x=1, xanchor="right", y=0.99, yanchor="top",
-            bgcolor="rgba(255,255,255,0.75)", activecolor=LINE_COLORS[0],
-            bordercolor=GRID, borderwidth=1, font=dict(size=10)),
-        rangeslider=dict(visible=True, thickness=0.10,
-                         bgcolor="rgba(0,0,0,0.02)", bordercolor=GRID, borderwidth=1))
+        tickangle=-30)
     fig.update_yaxes(title="Growth vs. last month", ticksuffix="%", fixedrange=True)
     fig.add_hline(y=0, line_color=SUB, line_width=1)
+    # Explicit From/To window from the month pickers. Pad the end by ~15 days so
+    # the final month's marker isn't clipped at the axis edge.
+    if x_range:
+        lo, hi = x_range
+        if lo and hi:
+            fig.update_xaxes(range=[f"{lo}-01", f"{hi}-15"])
     return fig

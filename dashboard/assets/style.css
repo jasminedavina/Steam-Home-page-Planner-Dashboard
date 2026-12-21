@@ -460,7 +460,7 @@ html, body {
 .howto-note b { color: var(--accent-ink); }
 
 /* ------------------------------------------------------------------ *
- * Featured-count slider, compare dropdown, synthetic "sample" chip
+ * Featured-count slider, compare dropdown
  * ------------------------------------------------------------------ */
 .n-slider { margin-top: 10px; padding: 0 4px; }
 .n-slider .dash-slider-rail { background-color: var(--line); }
@@ -495,14 +495,6 @@ html, body {
 .period-yr { flex: 1 1 40%; }
 .period-row .reset-btn { width: auto; margin-top: 0; flex: 0 0 auto; }
 
-.gl-chip {
-    display: inline-block; margin-left: 8px;
-    font-size: 10px; font-weight: 700; letter-spacing: .03em;
-    text-transform: uppercase; vertical-align: middle;
-    color: var(--ink-2); background: var(--side-sub);
-    border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px;
-}
-
 /* The compare card + its open dropdown menu must sit ABOVE the chart cards
  * below (which raise themselves on hover via .card-lift transform). */
 .compare-card { position: relative; z-index: 100; }
@@ -517,6 +509,57 @@ html, body {
 /* Inner padding so a chart's title aligns with the card/section titles above
  * it (which sit ~10px in) rather than hugging the card's left edge. */
 .chart-graph { padding: 0 10px; }
+
+/* ---- Trend chart: From/To month-year picker --------------------- *
+ * Replaces the chart's draggable range slider with an explicit period
+ * control — pick the start and end month/year directly. */
+.period-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 4px 10px 14px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+}
+.period-bar-label {
+    font-size: 13px; font-weight: 700; color: var(--ink);
+    margin-right: 2px;
+}
+.period-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.period-cap {
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em;
+}
+.period-arrow { color: var(--muted); font-size: 14px; }
+/* The native dash dropdowns: compact, white, blue on hover/focus. */
+.period-dd { font-size: 13px; }
+.period-dd--mon { min-width: 86px; }
+.period-dd--yr  { min-width: 82px; }
+.period-dd .dash-dropdown-trigger {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctrl);
+    color: var(--ink);
+    min-height: 34px;
+}
+.period-dd .dash-dropdown-trigger:hover { border-color: var(--accent); }
+.period-dd .dash-dropdown-value { color: var(--ink); }
+.period-reset {
+    margin-left: auto;
+    border: 1px solid var(--line);
+    background: #FFFFFF;
+    color: var(--ink-2);
+    font: 600 12px "Manrope", system-ui, sans-serif;
+    padding: 7px 14px;
+    border-radius: var(--r-ctrl);
+    cursor: pointer;
+}
+.period-reset:hover { border-color: var(--accent); color: var(--accent-ink); }
 
 .chart-note {
     margin: 2px 6px 4px;

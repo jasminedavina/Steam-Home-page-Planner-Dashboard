@@ -29,10 +29,18 @@ SPARK_DEMAND = "#C9798F"
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "steam.db")
 
+# A genre is offered in the filter only if it has at least this many games, so a
+# near-empty genre doesn't produce a blank view. In the real dataset that hides
+# Early Access and Sports (2 games each) while keeping Massively Multiplayer (14).
+MIN_GENRE_GAMES = 5
+
 # Genre list + country lookup (read once).
 with sqlite3.connect(DB) as _conn:
     GENRES = [r[0] for r in _conn.execute(
-        "SELECT genre_name FROM Genre ORDER BY genre_name").fetchall()]
+        "SELECT ge.genre_name FROM Genre ge "
+        "JOIN Game g ON g.genre_id = ge.genre_id "
+        "GROUP BY ge.genre_id HAVING COUNT(*) >= ? "
+        "ORDER BY ge.genre_name", (MIN_GENRE_GAMES,)).fetchall()]
     COUNTRY_NAME = dict(_conn.execute(
         "SELECT country_id, country_name FROM Country").fetchall())
     ISO_TO_ID = dict(_conn.execute(
@@ -44,6 +52,15 @@ with sqlite3.connect(DB) as _conn:
     # Every month present in the data ("YYYY-MM", oldest -> newest). Drives the
     # Tab 3 period filter; "YYYY-MM" strings sort chronologically as-is.
     MONTHS = metrics.all_months(_conn)
+    # Resolved Steam cover-art URLs (game_id -> header_url), cached by
+    # fetch_artwork.py. The table is optional: if the fetch has never run it
+    # simply isn't there, and every thumbnail falls back to the legacy CDN path.
+    GAME_IMG = {}
+    if _conn.execute("SELECT name FROM sqlite_master WHERE type='table' "
+                     "AND name='Game_Art'").fetchone():
+        GAME_IMG = dict(_conn.execute(
+            "SELECT game_id, header_url FROM Game_Art "
+            "WHERE status='ok' AND header_url IS NOT NULL").fetchall())
 ID_TO_ISO = {cid: iso for iso, cid in ISO_TO_ID.items()}
 
 _MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -130,8 +147,18 @@ def kpi(idv, icon, label, sub="", tone="plain", jump=""):
     ])
 
 
-# Steam's public CDN: game_id is the Steam AppID, so the cover art is here.
+# Steam's public CDN: game_id is the Steam AppID. This legacy flat path only
+# resolves for OLDER apps — newer titles live at a content-hashed URL we can't
+# derive, so for those we rely on the resolved URL cached in GAME_IMG (see
+# fetch_artwork.py). A thumbnail that still 404s is swapped for a placeholder
+# tile client-side (assets/hover.js).
 STEAM_IMG = "https://cdn.cloudflare.steamstatic.com/steam/apps/{}/header.jpg"
+
+
+def _thumb_src(game_id):
+    """Cover-art URL for a game: the resolved Steam URL when we have it cached,
+    otherwise the legacy flat CDN path as a best effort."""
+    return GAME_IMG.get(int(game_id)) or STEAM_IMG.format(int(game_id))
 
 
 def _stars(pct):
@@ -176,12 +203,9 @@ def build_game_list(top, note=""):
                              id={"type": "pick", "index": int(r.game_id)},
                              n_clicks=0), className="gl-pick"),
             html.Td(str(i), className="gl-num"),
-            html.Td(html.Img(src=STEAM_IMG.format(int(r.game_id)),
+            html.Td(html.Img(src=_thumb_src(r.game_id),
                              className="gl-thumb", alt=str(r.game_name))),
-            html.Td([html.Div([r.game_name]
-                              + ([html.Span("sample", className="gl-chip")]
-                                 if int(getattr(r, "is_synthetic", 0)) else []),
-                              className="gl-name"),
+            html.Td([html.Div(r.game_name, className="gl-name"),
                      html.Div(meta, className="gl-meta")]),
             html.Td(html.Div(_stars(r.review_score_pct)
                              + [html.Span(f"{r.review_score_pct:.0f}%",
@@ -418,6 +442,28 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
     # Per-game drill-down: the player-growth vs demand-growth story for the one
     # game ticked in the list above (see single_select + update_trend).
     html.Div(className="card card-lift stack-gap", children=[
+        # Explicit time window: pick the From and To month/year instead of
+        # dragging a slider. Month options are clamped to the data per year.
+        html.Div(className="period-bar", children=[
+            html.Span("Show period", className="period-bar-label"),
+            html.Div(className="period-field", children=[
+                html.Span("From", className="period-cap"),
+                dcc.Dropdown(id="trend-from-month", className="period-dd period-dd--mon",
+                             options=_month_opts(FROM_Y), value=FROM_M, clearable=False),
+                dcc.Dropdown(id="trend-from-year", className="period-dd period-dd--yr",
+                             options=YEAR_OPTIONS, value=FROM_Y, clearable=False),
+            ]),
+            html.Span("→", className="period-arrow"),
+            html.Div(className="period-field", children=[
+                html.Span("To", className="period-cap"),
+                dcc.Dropdown(id="trend-to-month", className="period-dd period-dd--mon",
+                             options=_month_opts(TO_Y), value=TO_M, clearable=False),
+                dcc.Dropdown(id="trend-to-year", className="period-dd period-dd--yr",
+                             options=YEAR_OPTIONS, value=TO_Y, clearable=False),
+            ]),
+            html.Button("Reset", id="trend-period-reset", n_clicks=0,
+                        className="period-reset"),
+        ]),
         html.Div(className="chart-graph", children=[
             dcc.Graph(id="game-trend", config={"displaylogo": False}),
         ]),
@@ -653,17 +699,62 @@ def mark_selected(sel, _clicks, ids):
 
 
 # --- the ticked game's player-growth vs demand-growth trend ------------------
+def _trend_range(fm, fy, tm, ty):
+    """Turn the four From/To dropdown values into a ("YYYY-MM", "YYYY-MM")
+    window for the chart. Guards a backwards pick by swapping the ends, so the
+    chart never gets an empty range."""
+    if None in (fm, fy, tm, ty):
+        return None
+    lo, hi = f"{fy}-{fm:02d}", f"{ty}-{tm:02d}"
+    return (lo, hi) if lo <= hi else (hi, lo)
+
+
+# When the year changes, the month list must follow it (2023 has only Dec,
+# 2026 only Jan–Nov). Keep the chosen month if it still exists that year, else
+# snap to the nearest end — first month for From, last month for To.
+@app.callback(Output("trend-from-month", "options"),
+              Output("trend-from-month", "value"),
+              Input("trend-from-year", "value"),
+              State("trend-from-month", "value"))
+def sync_from_month(year, cur):
+    allowed = MONTHS_BY_YEAR[year]
+    return _month_opts(year), (cur if cur in allowed else allowed[0])
+
+
+@app.callback(Output("trend-to-month", "options"),
+              Output("trend-to-month", "value"),
+              Input("trend-to-year", "value"),
+              State("trend-to-month", "value"))
+def sync_to_month(year, cur):
+    allowed = MONTHS_BY_YEAR[year]
+    return _month_opts(year), (cur if cur in allowed else allowed[-1])
+
+
+# "Reset" returns the pickers to the full span (first month .. last month).
+@app.callback(Output("trend-from-year", "value"),
+              Output("trend-to-year", "value"),
+              Output("trend-from-month", "value", allow_duplicate=True),
+              Output("trend-to-month", "value", allow_duplicate=True),
+              Input("trend-period-reset", "n_clicks"),
+              prevent_initial_call=True)
+def reset_trend_period(_n):
+    return FROM_Y, TO_Y, FROM_M, TO_M
+
+
 @app.callback(Output("game-trend", "figure"),
-              Input("sel-game", "data"), Input("country-dd", "value"))
-def update_trend(gid, country):
+              Input("sel-game", "data"), Input("country-dd", "value"),
+              Input("trend-from-month", "value"), Input("trend-from-year", "value"),
+              Input("trend-to-month", "value"), Input("trend-to-year", "value"))
+def update_trend(gid, country, fm, fy, tm, ty):
+    x_range = _trend_range(fm, fy, tm, ty)
     if not gid:
-        return figures.fig_game_trend(None, "")
+        return figures.fig_game_trend(None, "", x_range)
     conn = sqlite3.connect(DB)
     try:
         series = metrics.monthly_series(conn, [int(gid)], country)
     finally:
         conn.close()
-    return figures.fig_game_trend(series, GAME_NAME.get(int(gid), ""))
+    return figures.fig_game_trend(series, GAME_NAME.get(int(gid), ""), x_range)
 
 
 # --- KPI cards jump to the chart that produced the number --------------------

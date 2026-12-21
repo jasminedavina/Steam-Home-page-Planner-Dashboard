@@ -3,30 +3,33 @@
 An interactive dashboard that answers one question for a Steam promotions
 manager: **which games should we feature on the home-page banner next month?**
 
-It surfaces games that are well-reviewed and genuinely engaging but that few
-people have discovered yet, then ranks them by recent **player growth** and
-**pent-up demand** (how many people are waiting to buy vs. have bought) to
-produce a Top-N pick list. You choose the genre, country and how many banner
-slots to fill. Built for the 2026 PDDS (Programming for Data-Driven Systems)
-final project.
+Built with **Python**, **Pandas / NumPy**, **SQLite** and **Plotly Dash** for the
+2026 PDDS (Programming for Data-Driven Systems) final project.
 
-Built with **Python**, **Pandas / NumPy**, **SQLite** and **Plotly Dash**.
-Review scores and game details are real (Kaggle *Top Steam Games*); the
-engagement figures (players, playtime, wishlists, purchases) are synthetic.
+## Setup
 
-## Run it
+Requires **Python 3.10+**.
 
 ```bash
 cd dashboard
 pip install -r requirements.txt
-
-python make_db.py      # builds steam.db from the CSV + synthetic data
-python app.py          # serves the dashboard
 ```
 
-Then open <http://127.0.0.1:8054> in your browser.
+## Run
 
----
+```bash
+python make_db.py      # builds steam.db (run once, or to rebuild the data)
+python app.py          # starts the dashboard
+```
 
-The earlier retro-arcade version is kept for reference in
-**[`dashboard_old/`](dashboard_old/)**.
+Then open <http://127.0.0.1:8054> in your browser. Stop the server with `Ctrl+C`.
+
+## Optional: real game cover art
+
+Game thumbnails load from Steam's CDN. Newer titles use image URLs that can't be
+guessed from the game ID, so run this once to look them up and cache them (a
+placeholder tile is shown for anything not cached):
+
+```bash
+python fetch_artwork.py
+```

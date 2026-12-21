@@ -87,7 +87,6 @@ def compute(conn, genre="All", country="All", n=10):
     sql = f"""
         SELECT g.game_id, g.game_name, ge.genre_name AS genre,
                g.price_usd, g.discount_pct, g.review_score_pct, g.total_reviews,
-               g.is_synthetic,
                SUM(m.players)        AS sum_players,
                SUM(m.playtime_hours) AS sum_hours,
                SUM(CASE WHEN m.month >= ? THEN m.wishlists_added ELSE 0 END)
@@ -167,8 +166,7 @@ def featured_table(frame):
     """The featured games, highest final score first."""
     cols = ["game_id", "game_name", "genre", "price_usd", "discount_pct",
             "review_score_pct", "growth_pct", "wishlist_ratio",
-            "growth_score", "demand_score", "final_score", "on_sale",
-            "is_synthetic"]
+            "growth_score", "demand_score", "final_score", "on_sale"]
     return (frame[frame["featured"]].sort_values("final_score", ascending=False)[cols]
             .reset_index(drop=True))
 

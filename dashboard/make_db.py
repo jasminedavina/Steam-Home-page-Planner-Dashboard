@@ -28,10 +28,6 @@ _END_MONTH = pd.Timestamp("2026-11-01")
 MONTHS = [(_END_MONTH - pd.DateOffset(months=i)).strftime("%Y-%m")
           for i in range(N_MONTHS - 1, -1, -1)]
 
-# Every genre must hold at least this many games; small genres are topped up
-# with clearly-flagged synthetic games (is_synthetic = 1).
-MIN_PER_GENRE = 15
-
 # Countries (name, iso3, market weight). US & China largest.
 COUNTRIES = [
     ("United States", "USA", 1.00),
@@ -117,56 +113,7 @@ def load_real():
           f"Name/Genre/Review_Score/Total_Reviews; dropped {dropped_unknown} "
           f"with Unknown genre; kept {len(df)}.")
     df = df.reset_index(drop=True)
-    df["is_synthetic"] = 0
     return df
-
-
-# Word lists for plausible synthetic game names.
-_ADJ = ["Lost", "Hidden", "Neon", "Ancient", "Crimson", "Shattered", "Eternal",
-        "Silent", "Frozen", "Rising", "Broken", "Golden", "Hollow", "Wandering",
-        "Obsidian", "Radiant", "Starbound", "Verdant", "Drifting", "Iron"]
-_NOUN = ["Realm", "Legacy", "Odyssey", "Frontier", "Empire", "Saga", "Horizon",
-         "Chronicle", "Depths", "Ascent", "Requiem", "Covenant", "Expanse",
-         "Vanguard", "Echoes", "Tidings", "Dominion", "Parade", "Circuit", "Haven"]
-
-
-def topup_genres(games, rng):
-    """Add synthetic games to any genre with fewer than MIN_PER_GENRE games.
-
-    Synthetic rows carry is_synthetic = 1 and get a spread of review scores and
-    counts (some high enough to be 'trusted'), so every genre can still yield
-    hidden gems.  They use game ids above the real AppID range.
-    """
-    counts = games["Primary_Genre"].value_counts()
-    next_id = int(games["AppID"].max()) + 1
-    extra = []
-    for genre, cnt in counts.items():
-        for _ in range(max(0, MIN_PER_GENRE - int(cnt))):
-            name = f"{_ADJ[rng.integers(len(_ADJ))]} {_NOUN[rng.integers(len(_NOUN))]}"
-            days = int(rng.integers(120, 1500))
-            rel = (pd.Timestamp("2026-11-01") - pd.Timedelta(days=days)).strftime("%Y-%m-%d")
-            extra.append({
-                "AppID": next_id,
-                "Name": name,
-                "Primary_Genre": genre,
-                "release_date": rel,
-                "Price_USD": round(float(rng.choice(
-                    [0, 4.99, 9.99, 14.99, 19.99, 24.99, 29.99, 39.99, 59.99])), 2),
-                "Discount_Pct": int(rng.choice([0, 0, 0, 10, 20, 33, 50])),
-                "Review_Score_Pct": float(np.clip(rng.normal(83, 9), 45, 99)),
-                "Total_Reviews": int(np.clip(rng.lognormal(6.8, 1.1), 40, 80000)),
-                "is_synthetic": 1,
-            })
-            next_id += 1
-    if not extra:
-        print("Top-up: every genre already has >= "
-              f"{MIN_PER_GENRE} games; none added.")
-        return games
-    add = pd.DataFrame(extra)
-    print(f"Top-up: added {len(add)} synthetic games so every genre has >= "
-          f"{MIN_PER_GENRE} "
-          f"({', '.join(sorted(add['Primary_Genre'].unique()))}).")
-    return pd.concat([games, add], ignore_index=True)
 
 
 def make_synthetic(games, rng):
@@ -281,7 +228,6 @@ def make_synthetic(games, rng):
 def main():
     rng = np.random.default_rng(SEED)
     games = load_real()
-    games = topup_genres(games, rng)
 
     # Build dimension tables.
     genres = sorted(games["Primary_Genre"].unique())
@@ -296,7 +242,6 @@ def main():
         "discount_pct": games["Discount_Pct"].astype(int),
         "review_score_pct": games["Review_Score_Pct"].astype(float),
         "total_reviews": games["Total_Reviews"].astype(int),
-        "is_synthetic": games["is_synthetic"].astype(int),
     })
 
     gcm = make_synthetic(games, rng)

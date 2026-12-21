@@ -60,4 +60,39 @@
         if (to && to.closest && to.closest(".gl-hov")) return; // moved to another cell
         hide();
     });
+
+    /* Thumbnail fallback.
+     *
+     * Cover art is requested from Steam's CDN by AppID. That flat path only
+     * resolves for older apps; newer titles serve art from a content-hashed path
+     * we can't derive (fetch_artwork.py resolves those), and a delisted app has
+     * no image — both 404. Rather than show the browser's broken-image glyph, swap
+     * a failed thumbnail for a tidy initials tile. "error" doesn't bubble, so we
+     * listen in the capture phase. One attempt per image (data-fb guards it). */
+    function initials(name) {
+        var parts = (name || "").trim().split(/\s+/).filter(Boolean);
+        var a = parts.length ? parts[0][0] : "";
+        var b = parts.length > 1 ? parts[parts.length - 1][0] : "";
+        return ((a + b).toUpperCase()) || "?";
+    }
+
+    function placeholder(name) {
+        var svg =
+            "<svg xmlns='http://www.w3.org/2000/svg' width='168' height='80'>" +
+            "<rect width='168' height='80' rx='18' fill='#DEE7F6'/>" +
+            "<text x='84' y='52' text-anchor='middle' fill='#8A93B2' " +
+            "font-family='Manrope,system-ui,sans-serif' font-size='34' " +
+            "font-weight='700'>" + initials(name) + "</text></svg>";
+        return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    }
+
+    document.addEventListener("error", function (e) {
+        var el = e.target;
+        if (el && el.tagName === "IMG" &&
+            el.classList && el.classList.contains("gl-thumb") &&
+            el.getAttribute("data-fb") !== "1") {
+            el.setAttribute("data-fb", "1");           // guard against a loop
+            el.src = placeholder(el.getAttribute("alt"));
+        }
+    }, true);
 })();

@@ -24,16 +24,14 @@ CREATE TABLE Genre (
 );
 
 CREATE TABLE Game (
-  game_id          INTEGER PRIMARY KEY,          -- = AppID (real) or a high id (synthetic)
+  game_id          INTEGER PRIMARY KEY,          -- = Steam AppID
   game_name        TEXT NOT NULL,
   genre_id         INTEGER NOT NULL REFERENCES Genre(genre_id),
   release_date     DATE,
   price_usd        REAL NOT NULL CHECK (price_usd >= 0),
   discount_pct     INTEGER NOT NULL CHECK (discount_pct BETWEEN 0 AND 100),
   review_score_pct REAL NOT NULL CHECK (review_score_pct BETWEEN 0 AND 100),
-  total_reviews    INTEGER NOT NULL CHECK (total_reviews >= 0),
-  -- 1 = synthetic filler added so every genre has >= 15 games; 0 = real Kaggle row.
-  is_synthetic     INTEGER NOT NULL DEFAULT 0 CHECK (is_synthetic IN (0, 1))
+  total_reviews    INTEGER NOT NULL CHECK (total_reviews >= 0)
 );
 
 CREATE TABLE Country (                          -- synthetic
