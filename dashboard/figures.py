@@ -267,7 +267,7 @@ def fig_engagement(scatter, n_candidates):
                            bgcolor="rgba(255,255,255,0.88)")
 
     fig = _layout(fig, "Step 2 · Player base vs. time spent in game",
-                  "Engaged but under-played — orange = the picks.",
+                  "Engaged but under-played — rose = the picks.",
                   height=430, legend=True)
     fig.update_xaxes(title=dict(text="Fewer players ←            → More players",
                                 font=dict(size=AXIS_TITLE_SIZE, color=SUB)),
