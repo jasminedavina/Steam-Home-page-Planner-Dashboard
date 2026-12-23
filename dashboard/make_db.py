@@ -134,21 +134,39 @@ def make_synthetic(games, rng):
     noise_p = rng.lognormal(0.0, NOISE_SIGMA, n)
     p0 = reviews * rp * noise_p / 10.0        # /10 keeps monthly actives sensible
 
+    # Player-base rank (0 = fewest players, 1 = most). Drives two things below:
+    # brisk player growth is kept OUT of the under-played games, and wishlist
+    # demand is biased UP for them — so the games the dashboard features show
+    # players flat while demand climbs.
+    p_rank = pd.Series(p0).rank(pct=True).to_numpy()
+
     # 2. Monthly trajectory over the full history = a gentle per-game growth
     #    trend x a yearly seasonal cycle x small monthly noise. ~15% of games
     #    grow briskly, the rest drift. Rates are modest because the history is
     #    long (36 months) and compounds; seasonality + noise give the
     #    month-to-month pattern the Tab-3 charts exist to show.
-    grow = rng.random(n) < 0.15
+    #
+    #    Brisk player growth is reserved for games that ALREADY have a sizeable
+    #    player base (high p_rank). The under-played games the dashboard features
+    #    (few players -> low p_rank) are deliberately kept near-flat, so in their
+    #    per-game trend chart the PLAYER line stays flat while DEMAND climbs
+    #    (see wl_drift below) — instead of both lines rising together, which would
+    #    contradict the "wishlisters waiting to be converted" story.
+    grow = (rng.random(n) < 0.15) & (p_rank >= 0.55)
     monthly_factor = np.where(grow, 1.0 + rng.uniform(0.02, 0.06, n),
                               rng.uniform(0.985, 1.01, n))
     exp = np.arange(len(MONTHS))                        # 0..M-1
     trend = monthly_factor[:, None] ** exp[None, :]              # (n, M)
-    amp = rng.uniform(0.05, 0.20, n)                            # seasonal strength
+    # Seasonal swing and monthly noise are kept GENTLE on purpose: the per-game
+    # trend chart plots month-over-month % change, and big seasonal/noise wobble
+    # there swamps the slow trend — making the player and demand lines bounce in
+    # lockstep. Small amplitudes keep the month-over-month player line hugging
+    # zero (flat) so the steady demand climb below stands clearly apart from it.
+    amp = rng.uniform(0.015, 0.05, n)                          # seasonal strength (gentle)
     phase = rng.uniform(0.0, 12.0, n)                          # seasonal offset
     seasonal = 1.0 + amp[:, None] * np.sin(
         2.0 * np.pi * (exp[None, :] + phase[:, None]) / 12.0)   # (n, M)
-    mnoise = rng.lognormal(0.0, 0.05, (n, len(MONTHS)))        # small wobble
+    mnoise = rng.lognormal(0.0, 0.015, (n, len(MONTHS)))       # small wobble
     monthly_total = p0[:, None] * trend * seasonal * mnoise     # (n, M)
 
     # 3. Hours per player: genre-based, drawn INDEPENDENTLY of players.
@@ -159,7 +177,6 @@ def make_synthetic(games, rng):
 
     # 5. Wishlist multiplier: well-reviewed games with FEW players get more
     #    wishlists relative to purchases (real waiting demand to find).
-    p_rank = pd.Series(p0).rank(pct=True).to_numpy()   # 0=fewest players
     score_norm = np.clip((score - 80.0) / 15.0, 0.0, 1.5)
     wl_mult = (0.8 + 1.6 * (1.0 - p_rank)) * (1.0 + score_norm) * rng.lognormal(0.0, 0.30, n)
 
@@ -171,12 +188,26 @@ def make_synthetic(games, rng):
     #     plus its own seasonal cycle and noise. Normalised to 1.0 at month 0, so
     #     starting levels (and the demand ratios) are preserved and only the PATH
     #     diverges — revealing the "demand high but players flat -> boost" story.
-    wl_drift = np.exp(rng.normal(0.0, 0.013, n))               # per-game monthly drift
-    wl_amp = rng.uniform(0.03, 0.14, n)                        # own seasonal strength
+    #
+    #     The drift is biased UPWARD for under-played games (low p_rank): the games
+    #     the dashboard features — well reviewed, loved, but played by few — build
+    #     wishlist interest faster than their player base grows, so demand growth
+    #     climbs while player growth stays flat. That is exactly the "rising demand,
+    #     stagnant players -> promote to convert wishlisters" signal the per-game
+    #     chart is meant to show. Popular games (high p_rank) stay near-neutral, so
+    #     the pattern is specific to the candidates rather than universal.
+    # A clearly positive monthly drift gives the demand line a steady upward
+    # month-over-month reading (it sits a few % above zero every month) for the
+    # under-played games, while gentle seasonal/noise terms keep that line smooth
+    # rather than spiky — so it reads as a consistent climb, not a wobble that
+    # happens to track the player line.
+    wl_drift_mean = 0.005 + 0.028 * (1.0 - p_rank)             # fewest players -> strongest climb
+    wl_drift = np.exp(rng.normal(wl_drift_mean, 0.008, n))     # per-game monthly drift
+    wl_amp = rng.uniform(0.01, 0.04, n)                        # own seasonal strength (gentle)
     wl_phase = rng.uniform(0.0, 12.0, n)                       # own seasonal offset
     wl_seasonal = 1.0 + wl_amp[:, None] * np.sin(
         2.0 * np.pi * (exp[None, :] + wl_phase[:, None]) / 12.0)
-    wl_mnoise = rng.lognormal(0.0, 0.04, (n, len(MONTHS)))     # own monthly wobble
+    wl_mnoise = rng.lognormal(0.0, 0.012, (n, len(MONTHS)))    # own monthly wobble (small)
     demand_traj = (wl_drift[:, None] ** exp[None, :]) * wl_seasonal * wl_mnoise
     demand_traj = demand_traj / demand_traj[:, [0]]            # = 1.0 at month 0
 

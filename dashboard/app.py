@@ -404,6 +404,21 @@ howto = html.Div(className="card howto", children=[
 ])
 
 
+# --- loading overlay shared by every chart and the answer list ---------------
+# While a callback recomputes (a filter change, a game tick, a new period) the
+# content dims and a small spinner shows on top, so it is clear the view is
+# updating rather than stuck. delay_show avoids a flash on fast updates;
+# overlay_style keeps the old content visible underneath (dimmed) so figures do
+# not blank out and jump. Colour matches the single blue accent.
+def loading(children):
+    return dcc.Loading(
+        children=children, type="circle", color="#425B9A",
+        delay_show=150, delay_hide=150,
+        overlay_style={"visibility": "visible", "opacity": 0.45,
+                       "transition": "opacity .2s ease"},
+    )
+
+
 # --- chart cards: the figure plus an inline "how it's measured" caption ------
 # Each metric is explained right under the chart that uses it, so the method
 # reads together with the visual instead of living in a separate glossary.
@@ -413,7 +428,7 @@ def chart_card(graph_id, note, extra=""):
         # Pad the graph so its title lines up with the card/section titles above
         # it, instead of bleeding to the card's left edge.
         html.Div(className="chart-graph", children=[
-            dcc.Graph(id=graph_id, config={"displaylogo": False}),
+            loading(dcc.Graph(id=graph_id, config={"displaylogo": False})),
         ]),
         html.P([html.B("How it's measured: "), note], className="chart-note"),
     ])
@@ -437,7 +452,7 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
                    "ranked on player growth + demand. Tick one game to inspect it in more detail below.",
                    className="card-sub"),
         ]),
-        html.Div(id="answer-list", className="list-wrap"),
+        loading(html.Div(id="answer-list", className="list-wrap")),
     ]),
     # Per-game drill-down: the player-growth vs demand-growth story for the one
     # game ticked in the list above (see single_select + update_trend).
@@ -465,8 +480,15 @@ tab_pick = html.Div(id="pane-pick", className="tab-pane", children=[
                         className="period-reset"),
         ]),
         html.Div(className="chart-graph", children=[
-            dcc.Graph(id="game-trend", config={"displaylogo": False}),
+            loading(dcc.Graph(id="game-trend", config={"displaylogo": False})),
         ]),
+        html.P([html.B("How it's measured: "),
+                "both lines are month-over-month % change for the ticked game, "
+                "over the From–To window chosen above. Player growth = change in "
+                "monthly active players vs. the previous month; Demand growth = "
+                "change in wishlist adds vs. the previous month. Hover any point "
+                "for the underlying player and wishlist counts."],
+               className="chart-note"),
         html.P([html.B("Why this matters: "),
                 "if demand (wishlist adds) is climbing while player growth stays "
                 "flat, lots of people want the game but haven't bought it yet — "
