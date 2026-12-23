@@ -10,7 +10,7 @@ Key definitions (plan section 6):
   * Hours/pl. = SUM(playtime_hours) / SUM(players)
   * Candidate = trusted AND hours-per-player pct >= 50 AND players pct < 50
                 (percentiles among trusted games in the current filter)
-  * Growth %  = (players last 3 months - prev 3 months) / prev 3 months * 100
+  * Growth %  = (players this month - players 6 months ago) / players 6 months ago * 100
   * Wishlist ratio = SUM(wishlists_added) / SUM(purchases) over the last 6 months
   * Growth / Demand score = percentile of growth% / wishlist ratio among candidates
   * Final score = (growth score + demand score) / 2
