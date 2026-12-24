@@ -1,15 +1,5 @@
 """
-app.py — Steam Home Page Dashboard (v4).
-
-Answer-first across three tabs: "The Pick" (how many to feature + the ranked
-list + why), "Evidence" (the four supporting charts) and "Homepage order"
-(compare featured games over time + a scorecard for the banner order).  A light
-"control panel" sidebar holds the genre, country and featured-count controls.
-
-Visual design: a light warm canvas, white cards, Manrope / Poppins type and a
-single teal accent — with a restrained gaming feel.
-
-Run:  python app.py    (after make_db.py)
+app.py — Steam Home Page Dashboard
 """
 
 import os

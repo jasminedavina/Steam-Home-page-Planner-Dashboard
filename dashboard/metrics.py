@@ -1,5 +1,5 @@
 """
-metrics.py — all calculations for the Home Page Dashboard (v4).
+metrics.py — all calculations for the Home Page Dashboard
 
 The database stores RAW VALUES ONLY. Every metric below is computed here:
 raw sums come from SQL (with JOINs); percentiles and scores are done in pandas.

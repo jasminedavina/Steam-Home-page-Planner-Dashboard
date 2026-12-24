@@ -1,5 +1,5 @@
 """
-check_data.py — sanity checks for the Home Page Dashboard DB (v4).
+check_data.py — sanity checks for the Home Page Dashboard DB
 
 Prints PASS/FAIL for each check in plan section 11. Run after make_db.py.
 """

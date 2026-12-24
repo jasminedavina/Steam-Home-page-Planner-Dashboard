@@ -1,11 +1,10 @@
 """
-make_db.py — build steam.db for the Home Page Dashboard (v4).
+make_db.py — build steam.db for the Home Page Dashboard
 
 Loads the REAL game/genre data from the CSV, then generates the SYNTHETIC
 monthly country history (players, playtime, wishlists, purchases). Stores RAW
 VALUES ONLY — every metric is computed later in metrics.py.
 
-Run:  python make_db.py
 """
 
 import os

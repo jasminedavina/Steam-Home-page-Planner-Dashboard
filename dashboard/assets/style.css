@@ -1,15 +1,3 @@
-/* ------------------------------------------------------------------ *
- * style.css — Home Page Dashboard (v4)
- *
- * Visual language modelled on a modern task-manager dashboard: a soft
- * tinted page, floating rounded white panels, pill controls and badges,
- * and icon-led stat cards.  Colour is kept to a minimum on purpose — one
- * blue accent carries the emphasis, and only the final "Featured" stat
- * card is filled, so the eye lands on the payoff.
- *
- * Keep the accent in sync with the chart constants in figures.py.
- * ------------------------------------------------------------------ */
-
 :root {
     --page:        #E8EDF6;   /* soft blue-grey page              */
     --card:        #FFFFFF;   /* floating panels (white)          */
